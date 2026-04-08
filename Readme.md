@@ -13,7 +13,7 @@
 A WiFi → USB Ethernet bridge built on the ESP32-S3.  
 Gives internet access to a phone with broken WiFi/Bluetooth via USB-C OTG — no root required.
 
-> **The story:** My Samsung A12's WiFi chip died. Instead of buying a new phone ( which I did but still ), I turned a $10 ESP32-S3 into a USB Ethernet adapter that bridges my home WiFi directly to the A12 over USB.  
+> **The story:** My Samsung A12's WiFi chip died. Instead of buying a new phone, I turned a $10 ESP32-S3 into a USB Ethernet adapter that bridges my home WiFi directly to the A12 over USB.  
 > **Blog post:** [Coming soon]  
 > **Author:** Mohammed Amine Moulay (MLY) — Security Engineer
 
@@ -21,7 +21,8 @@ Gives internet access to a phone with broken WiFi/Bluetooth via USB-C OTG — no
 
 ## 📸 In Action
 
-![Serial shell on A12](images/image.png)
+
+![Serial shell on A12](images/shell.png)
 *Configuring WiFi credentials via Serial USB Terminal app on the A12 itself*
 
 ---
@@ -51,9 +52,38 @@ RSSI    : -35 dBm
 
 **Next:** USB ECM bridge so the A12 gets actual internet routed through the ESP32.
 
-### ⏳ Milestone 2 — USB ECM Bridge (in progress)
+### ✅ Milestone 2 — Ping + Internet Routing confirmed (April 2026)
 
-Making the A12's "Ethernet tethering" option pick up the ESP32 as a USB network adapter.
+Ping command added and tested — ESP32 successfully resolves and reaches google.com over WiFi.
+Proves the internet routing layer works end-to-end before tackling the USB bridge.
+
+![Ping working on A12](images/ping.png)
+*ping google.com — 4 sent, 4 received, 0% loss, avg 161ms. Green LED = WiFi online.*
+
+```
+[Ping] google.com (142.251.142.142) — 4 packets
+Reply from 142.251.142.142: seq=1 time=45 ms
+Reply from 142.251.142.142: seq=2 time=170 ms
+Reply from 142.251.142.142: seq=3 time=215 ms
+Reply from 142.251.142.142: seq=4 time=215 ms
+
+--- google.com ping stats ---
+4 sent, 4 received, 0% loss
+avg RTT: 161 ms
+✓ Host is reachable
+```
+
+**What worked:**
+- `ping google.com` → hostname resolved to `142.251.142.142`
+- 4/4 packets received, 0% loss
+- TCP reachability check (no ICMP kernel panic 😅)
+- Green LED visible on ESP32 confirming WiFi online state
+
+**Next:** USB ECM bridge — make the A12's "Ethernet tethering" pick up the ESP32 as a USB network adapter.
+
+### ⏳ Milestone 3 — USB ECM Bridge (in progress)
+
+Making the A12's "Ethernet tethering" option recognize the ESP32 as a USB Ethernet adapter.
 Once this works, the A12 will have full internet with no WiFi chip required.
 
 ---
@@ -182,6 +212,7 @@ If upload fails:
 - [x] LED status indicator (idle / connecting / online / error)
 - [x] WiFi watchdog / auto-reconnect on drop
 - [x] Tested on Samsung A12 via USB OTG — Serial USB Terminal app
+- [x] ping command — hostname resolution + TCP reachability (0% loss to google.com)
 
 **Phase 2 — USB ECM Bridge** ⏳
 - [ ] USB ECM device enumeration (A12 sees ESP32 as Ethernet adapter)

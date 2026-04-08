@@ -3,6 +3,8 @@
 #include <nvs_flash.h>
 #include <nvs.h>
 #include <Adafruit_NeoPixel.h>
+#include <lwip/inet.h>
+#include <lwip/ip4_addr.h>
 
 // ─── Config ──────────────────────────────────────────────────────────────────
 #define LED_PIN         48
@@ -159,6 +161,66 @@ void printStatus() {
   Serial.printf( "  Uptime  : %lu sec\n", millis() / 1000);
 }
 
+
+// ─── Ping ────────────────────────────────────────────────────────────────────
+void pingHost(String host) {
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("  [Ping] ✗ Not connected to WiFi.");
+    return;
+  }
+
+  host.trim();
+  if (host.length() == 0) host = "8.8.8.8";
+
+  // Resolve hostname if needed
+  IPAddress ip;
+  if (!WiFi.hostByName(host.c_str(), ip)) {
+    // Try parsing as raw IP
+    if (!ip.fromString(host)) {
+      Serial.printf("  [Ping] ✗ Could not resolve: %s\n", host.c_str());
+      return;
+    }
+  }
+
+  Serial.printf("\n  [Ping] %s (%s) — 4 packets\n\n", host.c_str(), ip.toString().c_str());
+
+  int sent = 0, received = 0;
+  uint32_t totalMs = 0;
+
+  for (int i = 1; i <= 4; i++) {
+    WiFiClient client;
+    client.setTimeout(2000);
+    uint32_t t = millis();
+    // Use TCP connect to port 80 as reachability check
+    bool ok = client.connect(ip, 80);
+    uint32_t elapsed = millis() - t;
+    client.stop();
+    sent++;
+
+    if (ok || elapsed < 2000) {
+      // Even a refused connection means host is reachable
+      received++;
+      totalMs += elapsed;
+      Serial.printf("  Reply from %s: seq=%d time=%d ms\n",
+        ip.toString().c_str(), i, elapsed);
+    } else {
+      Serial.printf("  Request timeout seq=%d\n", i);
+    }
+    delay(500);
+  }
+
+  Serial.println();
+  int loss = sent > 0 ? (sent - received) * 100 / sent : 100;
+  Serial.printf("  --- %s ping stats ---\n", host.c_str());
+  Serial.printf("  %d sent, %d received, %d%% loss\n", sent, received, loss);
+  if (received > 0) {
+    Serial.printf("  avg RTT: %d ms\n", totalMs / received);
+    Serial.println("  ✓ Host is reachable");
+  } else {
+    Serial.println("  ✗ Host unreachable");
+  }
+}
+
 // ─── Banner ──────────────────────────────────────────────────────────────────
 void printBanner() {
   Serial.println();
@@ -173,6 +235,7 @@ void printBanner() {
   Serial.println("  ║  forget                 Clear saved creds    ║");
   Serial.println("  ║  status                 Show system status   ║");
   Serial.println("  ║  reboot                 Restart ESP32        ║");
+  Serial.println("  ║  ping <host/IP>         Ping a host           ║");
   Serial.println("  ║  help                   Show this menu       ║");
   Serial.println("  ╚══════════════════════════════════════════════╝");
   Serial.println();
@@ -236,6 +299,10 @@ void handleCommand(String cmd) {
     Serial.println("  Rebooting in 2s...");
     delay(2000);
     ESP.restart();
+  }
+  else if (cmdL.startsWith("ping")) {
+    String target = cmd.length() > 4 ? cmd.substring(5) : "8.8.8.8";
+    pingHost(target);
   }
   else if (cmdL == "help") {
     printBanner();
